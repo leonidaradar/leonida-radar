@@ -264,6 +264,37 @@ def row_hash(brand, row, bg_path):
 
 
 def build_video(brand, row, out_dir, tmp):
+    # CLIPFORGE_NATIVE_SOURCE_V1: copy the reviewed vertical cut unchanged.
+    native_bg = (ROOT / "backgrounds" / str(row.get("bg") or "").strip())
+    if native_bg.name.startswith("clipforge_") and native_bg.suffix.lower() == ".mp4":
+        if not native_bg.is_file():
+            raise FileNotFoundError(f"ClipForge kaynağı yok: {native_bg}")
+        rh = row_hash(brand, row, native_bg)
+        cache = Path(os.environ.get("MEDIA_CACHE_DIR", "media"))
+        cache_mp4 = cache / f"{row['id']}.mp4"
+        cache_hash = cache / f"{row['id']}.hash"
+        out = out_dir / f"{row['id']}.mp4"
+        if cache_mp4.is_file() and cache_hash.is_file() and cache_hash.read_text().strip() == rh:
+            shutil.copy2(cache_mp4, out)
+        else:
+            shutil.copy2(native_bg, out)
+            cache.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(native_bg, cache_mp4)
+            cache_hash.write_text(rh)
+        probe = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+             "-of", "default=nw=1:nk=1", str(out)], capture_output=True, text=True
+        )
+        if probe.returncode:
+            raise RuntimeError("ClipForge MP4 doğrulanamadı: " + probe.stderr[-1000:])
+        duration = float(probe.stdout.strip())
+        if duration <= 0 or duration > MAX_SECONDS:
+            raise RuntimeError(f"ClipForge klip süresi 0–{MAX_SECONDS} saniye olmalı ({duration:.1f}).")
+        thumb = out_dir / f"thumb_{row['id']}.png"
+        subprocess.run(["ffmpeg", "-y", "-ss", "0.5", "-i", str(out), "-frames:v", "1", str(thumb)],
+                       check=True, capture_output=True, text=True)
+        print(f"[{row['id']}] ClipForge dikey video korundu · {duration:.1f} sn")
+        return duration
     parts = [("headline", row["headline"])]
     details = [row[k].strip() for k in ("d1", "d2", "d3") if row.get(k, "").strip()]
     parts += [("detail", t) for t in details]
