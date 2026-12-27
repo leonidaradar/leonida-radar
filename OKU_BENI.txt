@@ -1,0 +1,51 @@
+LEONIDA RADAR — KOLAY İÇERİK AKIŞI
+
+GÜNLÜK İÇERİK GİRİŞİ
+Başlangıçtaki content.csv yalnızca başlık satırıdır. Günlük videolarını bu dosyaya satır olarak ekle. Eski haberler otomatik kuyruğa girmesin diye canlı dosya boş bırakılmıştır. Başka CSV veya açıklama dosyası yüklemen gerekmez.
+
+content.csv içinde her video için bir satır ve şu 9 sütun bulunur:
+id,series,headline,d1,d2,d3,final,topic_tag,source
+
+Alanlar:
+- id: Benzersiz rakam kimlik (001, 002, 003...)
+- series: Seri/oyun adı (en fazla 20 karakter)
+- headline: Video başlığı (en fazla 60 karakter)
+- d1, d2, d3: Kısa bilgi satırları. d1 zorunlu; d2 ve d3 boş kalabilir.
+- final: Kapanış veya yorum sorusu
+- topic_tag: Tek etiket, # ile başlamalı (ör. #gta6)
+- source: Doğrulanabilir kaynak URL'si
+
+CSV kuralları:
+- İlk satır başlık satırı olmalı; sütun adlarını değiştirme.
+- Virgül içeren metinleri CSV hücresinde çift tırnak içine al.
+- Her satır tek video olmalı.
+- id değerlerini tekrar kullanma.
+- bg, start, publish_at ve platforms alanları artık gerekli değil.
+- platforms yazılmadığında Instagram, TikTok ve YouTube kullanılır.
+- publish_at yazılmadığında Buffer'ın kanal kuyruğu ve otomatik zamanları kullanılır.
+
+YEREL TEST
+1) Python 3.11+ ve FFmpeg kur.
+2) pip install pillow
+3) python validate_rows.py
+4) python factory.py
+5) python check.py
+6) python publish.py --dry-run  (Buffer'a bağlanmadan planı kontrol eder)
+
+GERÇEK BUFFER GÖNDERİMİ
+BUFFER_API_KEY ve MEDIA_BASE_URL yapılandırıldıktan sonra:
+python publish.py
+
+ÖNEMLİ
+- GitHub Actions workflow'u content.csv değişince otomatik çalışır. Bu nedenle GitHub'a yeni content.csv yüklemek, yapılandırma doğruysa üretim ve Buffer kuyruğuna ekleme akışını tetikler.
+- Saat sütunu yoktur. publish_at kullanmadığında zamanlamayı Buffer kanal ayarları belirler.
+- publish.py içerikleri Buffer kuyruğuna ekler; Buffer kanal kuyruk saatleri esas alınır.
+- İçeriklerin telif/yeniden kullanım izinlerini ayrıca kontrol et. Kaynak URL'si tek başına klip kullanma izni değildir.
+- Otomatik yayın akışını istemiyorsan GitHub Actions workflow'unu devre dışı bırak veya content.csv push tetikleyicisini kaldır.
+
+TESTLER
+python tests/run_tests.py
+
+Diğer yardımcı araçlar:
+python revenue_calc.py GUNLUK_IZLENME
+python model_90gun.py
