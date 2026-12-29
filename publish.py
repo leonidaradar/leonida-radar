@@ -138,7 +138,7 @@ CREATE = """mutation CreatePost($input: CreatePostInput!) {
 def card_urls(rid):
     paths = sorted(
         OUT.glob(f"{rid}_c*.png"),
-        key=lambda path: int(re.search(r"_c(\\d+)\\.png$", path.name).group(1))
+        key=lambda path: int(re.search(r"_c(\d+)\.png$", path.name).group(1))
     )
     if len(paths) != 5:
         raise Fatal(f"{rid}: 5 kart bekleniyor, {len(paths)} bulundu.")
