@@ -1,6 +1,5 @@
-name: autopilot
+name: Leonida Radar - Cards Autopilot
 
-# Her gün 06:00 UTC (Türkiye saatiyle 09:00) çalışır; content.csv değişince hemen çalışır; elle de başlatılabilir.
 on:
   schedule:
     - cron: "0 6 * * *"
@@ -17,7 +16,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: autopilot
+  group: leonida-radar-autopilot
   cancel-in-progress: false
 
 jobs:
@@ -26,79 +25,57 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+
+      - name: Python kur
+        uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
-      - name: Araçları kur
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
-          pip install pillow
+      - name: Bağımlılıkları kur
+        run: pip install Pillow
 
-      - name: Videoları üret (değişmeyenler önbellekten)
-        env:
-          MEDIA_CACHE_DIR: media
+      - name: İçeriği doğrula
+        run: python validate_rows.py
+
+      - name: Kartları ve açıklamaları üret
         run: python factory.py
 
-      - name: Atlanan ve uyarılı satırları özete yaz
-        run: |
-          {
-            echo "### Satır kontrolü"
-            if [ -s out/skipped.txt ]; then
-              echo '```'
-              cat out/skipped.txt
-              echo '```'
-            else
-              echo "Tüm satırlar geçerli."
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Yayın öncesi kontrol (başarısızsa yayın yapılmaz)
+      - name: Yayın öncesi kontroller
         run: python check.py
 
-      - name: Videoları media klasörüne kopyala ve kaydet
+      - name: Görsel klasörünü hazırla
         run: |
           mkdir -p media
-          find out -maxdepth 1 \( -name '*.mp4' -o -name '*.hash' -o -name '*_c*.png' \) -exec cp {} media/ \;
-          git config user.name "autopilot"
-          git config user.email "autopilot@users.noreply.github.com"
-          git add media
-          git diff --cached --quiet || git commit -m "media: videolar güncellendi"
-          git pull --rebase --autostash
-          git push
+          rm -f media/*.mp4 media/*.hash media/*_c*.png
+          cp out/*.png media/
 
-      - uses: actions/configure-pages@v5
+      - name: GitHub Pages ayarla
+        uses: actions/configure-pages@v5
 
-      - uses: actions/upload-pages-artifact@v4
+      - name: Görselleri Pages'e yükle
+        uses: actions/upload-pages-artifact@v4
         with:
           path: media
           retention-days: 1
 
-      - name: Videoları herkese açık adrese yayınla (GitHub Pages)
+      - name: Görselleri yayınla
         id: deploy
         uses: actions/deploy-pages@v4
 
-      - name: Buffer'a gönder
+      - name: Buffer kuyruğuna ekle
         env:
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
           MEDIA_BASE_URL: ${{ steps.deploy.outputs.page_url }}
-        run: |
-          set -o pipefail
-          python publish.py | tee publish_log.txt
-          {
-            echo "### Buffer yayın özeti"
-            echo '```'
-            tail -n 25 publish_log.txt
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+        run: python publish.py
 
       - name: Yayın durumunu kaydet
         run: |
-          [ -f published.json ] && git add published.json || true
-          git diff --cached --quiet || git commit -m "durum: yayınlananlar güncellendi"
-          git pull --rebase --autostash
+          git config user.name "leonida-radar-bot"
+          git config user.email "leonida-radar-bot@users.noreply.github.com"
+          git add published.json
+          git diff --cached --quiet || git commit -m "chore: update publication state"
           git push
